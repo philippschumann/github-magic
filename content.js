@@ -148,8 +148,8 @@ function addMenuStyle() {
     .${MENU_ID}-btn { display: inline-flex; align-items: center; gap: 4px; }
     .${MENU_ID}-btn [data-component] { display: inline-flex; align-items: center; }
     .${MENU_ID}-btn svg { display: block; }
-    #${MENU_ID} [role=menu] { position: absolute; z-index: 100; top: calc(100% + 4px); left: 0; min-width: 192px; padding: 8px 0;
-      background: var(--overlay-bgColor, #fff); border-radius: var(--borderRadius-large, 12px);
+    #${MENU_ID} [role=menu] { position: absolute; inset: auto; margin: 0; border: 0; min-width: 192px; padding: 8px 0;
+      background: var(--overlay-bgColor, #fff); color: var(--fgColor-default, #1f2328); border-radius: var(--borderRadius-large, 12px);
       box-shadow: var(--shadow-floating-small, 0 0 0 1px #d1d9e080, 0 6px 12px -3px #25292e0a, 0 6px 18px 0 #25292e1f); }
     #${MENU_ID} [role=menu][hidden] { display: none; }
     #${MENU_ID} [role=menuitem] { display: flex; align-items: center; box-sizing: border-box; min-height: 32px;
@@ -248,6 +248,8 @@ function renderPrMenu() {
   list.setAttribute("role", "menu");
   list.setAttribute("aria-label", IDE_LABEL);
   list.hidden = true;
+  // A popover sits in the top layer, above GitHub's own stacking contexts (the new PR tab bar covered a z-indexed menu).
+  list.popover = "manual";
   // Items are built on each open from what is installed now: until a worktree folder is set there is only "Set up".
   studio.addEventListener("click", () => {
     if (!list.hidden) return setMenuOpen(false);
@@ -396,6 +398,13 @@ function setMenuOpen(open) {
   const list = document.querySelector(`#${MENU_ID} [role=menu]`);
   if (!button || !list) return;
   list.hidden = !open;
+  if (open) {
+    // In the top layer `absolute` is relative to the page, so the menu scrolls with the button.
+    const r = button.getBoundingClientRect();
+    list.style.top = `${r.bottom + scrollY + 4}px`;
+    list.style.left = `${r.left + scrollX}px`;
+    list.showPopover();
+  } else if (list.matches(":popover-open")) list.hidePopover();
   button.setAttribute("aria-expanded", String(open));
 }
 
