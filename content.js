@@ -48,8 +48,8 @@ function render() {
   anchor.after(bar);
 }
 
-// PR page actions: an IDE dropdown and a "Claude" button. The native host (native-host/) checks the PR out in a
-// worktree and acts on it.
+// PR page actions: an IDE dropdown, a "Claude" button and an "Images" button. For the first two, the native host
+// (native-host/) checks the PR out in a worktree and acts on it.
 const MENU_ID = "pr-open-locally";
 const PR_PATH = /^\/([^/]+\/[^/]+)\/pull\/(\d+)/;
 const IDE_LABEL = "IDE"; // the dropdown's label until the IDE is known, then that IDE's name
@@ -84,6 +84,9 @@ const RUNS = {
 };
 const CLAUDE_LABEL = "Claude";
 const CLAUDE = { action: "claude", label: "Open Claude session", busy: "Opening…", done: "Opened" };
+// Shown only when PR Image Viewer is installed. It reads the PR from GitHub, so it needs no worktree folder.
+const IMAGES_LABEL = "Images";
+const IMAGES = { action: "images", label: "Open in PR Image Viewer", busy: "Opening…", done: "Opened" };
 const POLL_MS = 3000;
 const TRIANGLE_DOWN = "m4.427 7.427 3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z";
 
@@ -243,6 +246,7 @@ function renderPrMenu() {
   studio.setAttribute("aria-expanded", "false");
   getSettings((s) => send({ action: "detect", repo: m[1] }, (found, err) => {
     if (!err && studio.label.textContent === IDE_LABEL) studio.label.textContent = ideFor(found, s) ?? IDE_LABEL;
+    if (!err && found.imageViewer) claude.after(images);
   }));
   const list = document.createElement("div");
   list.setAttribute("role", "menu");
@@ -285,6 +289,10 @@ function renderPrMenu() {
     const run = () => runAction(m, CLAUDE, claude, CLAUDE_LABEL);
     s.worktreeDir ? run() : openSetup(run);
   }));
+
+  const images = makeButton(IMAGES_LABEL);
+  images.setAttribute("aria-label", IMAGES.label);
+  images.addEventListener("click", () => runAction(m, IMAGES, images, IMAGES_LABEL));
 
   root.append(studio, claude, list);
   anchor.append(root);
