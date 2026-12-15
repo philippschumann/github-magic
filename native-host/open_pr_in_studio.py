@@ -1,15 +1,16 @@
 #!/usr/bin/python3
 """Native messaging host: checks out a GitHub PR in a sibling git worktree, then opens it in an IDE,
 runs it on a device (Android phone or emulator, iPhone or iOS simulator), or opens a Claude desktop session there.
+Or opens the PR in PR Image Viewer, without a checkout.
 
-Receives {"repo": "owner/name", "pr": 123, "action": "open|phone|emulator|iphone|simulator|claude", "branch": ...,
+Receives {"repo": "owner/name", "pr": 123, "action": "open|phone|emulator|iphone|simulator|claude|images", "branch": ...,
 "title": ..., "ide": "<IDES key>", "iosIde": "<IOS_IDES key>", "emulator": "<AVD name>", "simulator": "<simulators() key>"} from the browser
 extension, which reads the PR's branch and title from the page. Replies {"ok": true, "path": ...} or
 {"ok": false, "error": ...}, plus a "title" for errors the extension shows in a dialog (the PR's branch is gone).
-Only repos listed in REPOS (config.py) are accepted. A repo whose main clone has an Xcode project at its root is an iOS repo:
+Only repos listed in REPOS (config.py) are accepted, except for "images". A repo whose main clone has an Xcode project at its root is an iOS repo:
 it opens in "iosIde" and runs on an iPhone or simulator; any other repo is an Android repo and opens in "ide". {"action": "detect"} lists the repo's platform, the installed IDEs of both platforms, the
 emulators and simulators, and whether
-the repo's Android SDK has adb.
+the repo's Android SDK has adb and PR Image Viewer is installed.
 Device runs take minutes: they continue in a background process (this script with --launch)
 that reports through a macOS notification and logs to LOG_DIR.
 """
@@ -42,6 +43,7 @@ IOS_IDES = {
     "Xcode": ["Xcode.app", "Xcode-beta.app"],
     "VS Code": ["Visual Studio Code.app"],
 }
+IMAGE_VIEWER = ["PR Image Viewer.app"]
 APP_DIRS = ["/Applications", os.path.expanduser("~/Applications")]  # ~/Applications: JetBrains Toolbox installs
 RUN_TARGETS = ("phone", "emulator", "iphone", "simulator")
 ACTIONS = ("open", "claude", *RUN_TARGETS)
@@ -252,8 +254,8 @@ def simulators():
 
 
 def detect(repo):
-    """The repo's platform, installed IDEs and Xcode, emulators and simulators, and whether adb is in the repo's
-    Android SDK (sdk.dir), which phone/emulator runs use."""
+    """The repo's platform, installed IDEs and Xcode, emulators and simulators, whether adb is in the repo's
+    Android SDK (sdk.dir), which phone/emulator runs use, and whether PR Image Viewer is installed."""
     try:
         root = os.path.expanduser(REPOS[repo])
     except (KeyError, TypeError):
@@ -263,7 +265,19 @@ def detect(repo):
     except (TypeError, OSError, RuntimeError):
         adb = False
     return {"ok": True, "platform": "ios" if root and xcode_project(root) else "android", "ides": list(installed_ides()),
-            "iosIdes": list(installed_ides(IOS_IDES)), "avds": avds(), "simulators": list(simulators()), "adb": adb}
+            "iosIdes": list(installed_ides(IOS_IDES)), "avds": avds(), "simulators": list(simulators()), "adb": adb,
+            "imageViewer": bool(find_app(IMAGE_VIEWER))}
+
+
+def open_images(repo, pr):
+    """Show the PR's image changes. The viewer reads them from GitHub, so any repo works, also one not in REPOS."""
+    if not isinstance(repo, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+        raise ValueError(f"invalid repo: {repo!r}")
+    app = find_app(IMAGE_VIEWER)
+    if not app:
+        raise ValueError("PR Image Viewer is not installed")
+    run("open", "-a", app, f"pr-image-viewer://open?url={quote(f'https://github.com/{repo}/pull/{pr}', safe='')}")
+    return {"ok": True}
 
 
 def worktree_dir(value):
@@ -283,10 +297,12 @@ def handle(msg):
         return run_status(msg.get("log"))
     if action == "detect":
         return detect(repo)
-    if repo not in REPOS:
-        raise ValueError(f"{repo} is not configured in {CONFIG}")
     if not isinstance(pr, int) or isinstance(pr, bool) or pr <= 0:
         raise ValueError(f"invalid PR number: {pr!r}")
+    if action == "images":
+        return open_images(repo, pr)
+    if repo not in REPOS:
+        raise ValueError(f"{repo} is not configured in {CONFIG}")
     if action not in ACTIONS:
         raise ValueError(f"unknown action: {action!r}")
     # The branch name ends up in git arguments and the worktree path: no options, no "..". A fork's "owner:branch"

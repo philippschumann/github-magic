@@ -237,6 +237,24 @@ class Detect(unittest.TestCase):
             open(os.path.join(host.AVD_DIR, name), "w").close()
         self.assertEqual(host.handle({"action": "detect"})["avds"], ["Medium_Phone_API_36.1", "Pixel_9_API_35"])
 
+    def test_images_opens_any_repos_pr_in_the_installed_viewer(self):
+        opened = []
+        host.run = lambda *cmd, **_: opened.append(cmd) or "{}"
+        images = {"action": "images", "repo": "any/re.po", "pr": 12}
+        self.assertFalse(host.handle({"action": "detect"})["imageViewer"])
+        with self.assertRaisesRegex(ValueError, "not installed"):
+            host.handle(images)
+        app = os.path.join(host.APP_DIRS[1], "PR Image Viewer.app")
+        os.makedirs(app)
+        self.assertTrue(host.handle({"action": "detect"})["imageViewer"])
+        opened.clear()
+        for bad in ({"repo": "a/b/c"}, {"repo": "a/b?x"}, {"repo": "a/b\n"}, {"repo": None}, {"pr": "12"}, {"pr": 0}):
+            with self.assertRaisesRegex(ValueError, "invalid"):
+                host.handle({**images, **bad})
+        self.assertEqual(opened, [])
+        self.assertEqual(host.handle(images), {"ok": True})
+        self.assertEqual(opened, [("open", "-a", app, "pr-image-viewer://open?url=https%3A%2F%2Fgithub.com%2Fany%2Fre.po%2Fpull%2F12")])
+
     def test_adb_only_when_the_repos_sdk_has_it(self):
         self.assertFalse(host.detect("o/r")["adb"])  # no local.properties
         with open(os.path.join(self.tmp, "clone", "local.properties"), "w") as f:

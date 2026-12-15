@@ -1,12 +1,13 @@
 # Github Magic
 
-A Chrome and Firefox extension that adds two buttons to GitHub pull request pages. One checks the PR out locally and opens it in Android Studio, IntelliJ IDEA, VS Code or Xcode, or runs it on a device; the other opens a Claude session on it. macOS only.
+A Chrome and Firefox extension that adds buttons to GitHub pull request pages. One checks the PR out locally and opens it in Android Studio, IntelliJ IDEA, VS Code or Xcode, or runs it on a device; another opens a Claude session on it, and a third shows its image changes in PR Image Viewer. macOS only.
 
 - **IDE ▾**: Open in your IDE, Run on phone, Run on emulator. The button shows your IDE's name once you've picked one. The run options only appear when adb is found, and Run on emulator only when you have an emulator.
   - On iOS repos: Open in Xcode or VS Code, Run on iPhone, Run on simulator. The run options only appear when Xcode is installed, and Run on simulator only when you have a simulator. A repo is an iOS repo when its main clone has an `.xcworkspace` or `.xcodeproj` at its root.
 - **Claude**: opens the Claude desktop session for the PR's worktree, or starts a new one
+- **Images**: opens the PR in PR Image Viewer. Only appears when the app is installed
 
-Every action first checks the PR out as a git worktree named `<repo>-<branch>` inside the folder you choose. If the branch is already checked out somewhere (your main clone, another worktree), it uses that folder instead. The branch name comes from the PR page and is fetched from `origin`, so PRs from forks aren't supported.
+Every action except Images first checks the PR out as a git worktree named `<repo>-<branch>` inside the folder you choose. If the branch is already checked out somewhere (your main clone, another worktree), it uses that folder instead. The branch name comes from the PR page and is fetched from `origin`, so PRs from forks aren't supported.
 
 ## Requirements
 
@@ -16,6 +17,7 @@ Every action first checks the PR out as a git worktree named `<repo>-<branch>` i
 - For Run on phone / emulator: an Android SDK with adb, whose path is set as `sdk.dir` in the main clone's `local.properties`
 - For iOS repos: Xcode, selected with `xcode-select`. For Run on iPhone, your Apple account signed in to Xcode, and the iPhone paired with this Mac, in Developer Mode and unlocked
 - The Claude desktop app, for the Claude button
+- PR Image Viewer in `/Applications` or `~/Applications`, for the Images button
 
 ## Install
 
@@ -44,7 +46,7 @@ The first click on the IDE button asks which IDE to use; only installed ones are
 
 The first Run on emulator asks which emulator to use, from the ones in `~/.android/avd`. It asks again if that emulator is deleted. Run on simulator does the same with the iOS simulators Xcode has.
 
-The first time you use the buttons, they ask for the folder new worktrees go in (the IDE button shows only "Set up" until it's chosen).
+The first time you use the IDE or Claude button, it asks for the folder new worktrees go in (the IDE button shows only "Set up" until it's chosen).
 
 You can change all of these later in the extension's settings (click the extension icon, or Chrome: Details → Extension options; Firefox: about:addons → Preferences).
 
@@ -64,6 +66,7 @@ You can change all of these later in the extension's settings (click the extensi
   - Simulator: the one you chose, booted if it isn't running, with the Simulator app brought to the front.
   - Cancelling, the "Installing…" button, the notification and the logs work as for Android.
 - **Claude:** reopens the newest unarchived session in that folder or starts a new one.
+- **Images:** opens `pr-image-viewer://open?url=<pr url>`. The app reads the PR from GitHub, so this works without a checkout, for PRs from forks and for repos that aren't in `REPOS`.
 
 The app id, start activity, phone order and iOS scheme are set in `native-host/config.py`. The iOS app and its bundle id come from the scheme's build settings.
 
